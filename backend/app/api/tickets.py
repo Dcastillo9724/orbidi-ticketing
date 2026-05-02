@@ -1,4 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from uuid import UUID
 from app.core.database import get_db
@@ -101,7 +102,14 @@ def create_ticket(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    ticket = Ticket(**ticket_in.model_dump(), author_id=current_user.id)
+    # Generar número secuencial
+    max_number = db.query(func.max(Ticket.ticket_number)).scalar() or 0
+    
+    ticket = Ticket(
+        **ticket_in.model_dump(),
+        author_id=current_user.id,
+        ticket_number=max_number + 1,
+    )
     db.add(ticket)
     db.flush()
 

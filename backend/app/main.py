@@ -3,7 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 import os
 from app.core.config import settings
-from app.api import auth, tickets, comments, attachments, notifications, users
+from app.api import auth, tickets, comments, attachments, notifications, users, audit
 
 app = FastAPI(
     title="Orbidi Ticketing API",
@@ -25,6 +25,7 @@ app.include_router(comments.router, prefix="/api")
 app.include_router(attachments.router, prefix="/api")
 app.include_router(notifications.router, prefix="/api")
 app.include_router(users.router, prefix="/api")
+app.include_router(audit.router, prefix="/api")
 
 os.makedirs("uploads", exist_ok=True)
 app.mount("/uploads", StaticFiles(directory="uploads"), name="uploads")

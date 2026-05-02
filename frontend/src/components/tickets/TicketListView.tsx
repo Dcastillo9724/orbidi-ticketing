@@ -1,7 +1,7 @@
 "use client";
 
 import { Ticket } from "@/types";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { clsx } from "clsx";
 
 const STATUS_LABELS: Record<string, string> = {
@@ -25,7 +25,16 @@ const STATUS_COLORS: Record<string, string> = {
   closed: "bg-gray-100 text-gray-600",
 };
 
+const PRIORITY_LABELS: Record<string, string> = {
+  low: "Baja",
+  medium: "Media",
+  high: "Alta",
+  critical: "Crítica",
+};
+
 export function TicketListView({ tickets }: { tickets: Ticket[] }) {
+  const router = useRouter();
+
   if (tickets.length === 0) {
     return (
       <div className="text-center py-16 text-gray-400">
@@ -49,14 +58,13 @@ export function TicketListView({ tickets }: { tickets: Ticket[] }) {
         </thead>
         <tbody className="divide-y divide-gray-100">
           {tickets.map((ticket) => (
-            <tr key={ticket.id} className="hover:bg-gray-50 transition-colors">
-              <td className="px-4 py-3">
-                <Link
-                  href={`/dashboard/tickets/${ticket.id}`}
-                  className="font-medium text-gray-900 hover:text-red-600 transition-colors"
-                >
-                  {ticket.title}
-                </Link>
+            <tr
+              key={ticket.id}
+              onClick={() => router.push(`/dashboard/tickets/${ticket.id}`)}
+              className="hover:bg-gray-50 transition-colors cursor-pointer"
+            >
+              <td className="px-4 py-3 font-medium text-gray-900">
+                {ticket.title}
               </td>
               <td className="px-4 py-3">
                 <span className={clsx("text-xs px-2 py-0.5 rounded-full font-medium", STATUS_COLORS[ticket.status])}>
@@ -65,7 +73,7 @@ export function TicketListView({ tickets }: { tickets: Ticket[] }) {
               </td>
               <td className="px-4 py-3">
                 <span className={clsx("text-xs px-2 py-0.5 rounded-full font-medium", PRIORITY_COLORS[ticket.priority])}>
-                  {ticket.priority}
+                  {PRIORITY_LABELS[ticket.priority]}
                 </span>
               </td>
               <td className="px-4 py-3 text-gray-600">{ticket.author.name}</td>

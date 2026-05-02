@@ -7,6 +7,7 @@ from app.models.user import User
 from app.models.ticket import Ticket
 from app.models.comment import Comment
 from app.models.notification import Notification
+from app.models.audit_log import AuditLog
 from app.schemas.comment import CommentCreate, CommentResponse
 
 router = APIRouter(prefix="/tickets/{ticket_id}/comments", tags=["comments"])
@@ -40,7 +41,15 @@ def create_comment(
     )
     db.add(comment)
 
-    # Notificar al autor y asignado (si no son el que comenta)
+    # Auditoría
+    audit = AuditLog(
+        ticket_id=ticket_id,
+        user_id=current_user.id,
+        action=f"Comentario añadido: \"{comment_in.content[:50]}{'...' if len(comment_in.content) > 50 else ''}\"",
+    )
+    db.add(audit)
+
+    # Notificaciones
     notified_users = set()
     for user_id in [ticket.author_id, ticket.assignee_id]:
         if user_id and user_id != current_user.id and user_id not in notified_users:
@@ -71,5 +80,14 @@ def delete_comment(
         raise HTTPException(status_code=404, detail="Comentario no encontrado")
     if comment.author_id != current_user.id:
         raise HTTPException(status_code=403, detail="Solo el autor puede eliminar el comentario")
+
+    # Auditoría
+    audit = AuditLog(
+        ticket_id=ticket_id,
+        user_id=current_user.id,
+        action=f"Comentario eliminado: \"{comment.content[:50]}{'...' if len(comment.content) > 50 else ''}\"",
+    )
+    db.add(audit)
+
     db.delete(comment)
     db.commit()

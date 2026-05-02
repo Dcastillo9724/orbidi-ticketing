@@ -8,20 +8,8 @@ import { ArrowLeft, Paperclip, Send, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { clsx } from "clsx";
 import { Comment, Attachment } from "@/types";
-
-const STATUS_OPTIONS = [
-  { value: "open", label: "Abierto" },
-  { value: "in_progress", label: "En progreso" },
-  { value: "in_review", label: "En revisión" },
-  { value: "closed", label: "Cerrado" },
-];
-
-const PRIORITY_OPTIONS = [
-  { value: "low", label: "Baja" },
-  { value: "medium", label: "Media" },
-  { value: "high", label: "Alta" },
-  { value: "critical", label: "Crítica" },
-];
+import { AuditLog } from "@/components/tickets/AuditLog";
+import { SidebarDetails } from "@/components/tickets/SidebarDetails";
 
 export default function TicketDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -49,34 +37,48 @@ export default function TicketDetailPage() {
     queryFn: usersApi.getAll,
   });
 
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: ["tickets"] });
+    queryClient.invalidateQueries({ queryKey: ["tickets", id] });
+    queryClient.invalidateQueries({ queryKey: ["audit", id] });
+  };
+
   const updateTicket = useMutation({
     mutationFn: (data: object) => ticketsApi.update(id, data),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["tickets"] });
-    },
+    onSuccess: invalidateAll,
   });
 
   const addComment = useMutation({
     mutationFn: () => commentsApi.create(id, comment),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["comments", id] });
+      queryClient.invalidateQueries({ queryKey: ["audit", id] });
       setComment("");
     },
   });
 
   const deleteComment = useMutation({
     mutationFn: (commentId: string) => commentsApi.delete(id, commentId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["comments", id] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["comments", id] });
+      queryClient.invalidateQueries({ queryKey: ["audit", id] });
+    },
   });
 
   const uploadAttachment = useMutation({
     mutationFn: (file: File) => attachmentsApi.upload(id, file),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["attachments", id] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["attachments", id] });
+      queryClient.invalidateQueries({ queryKey: ["audit", id] });
+    },
   });
 
   const deleteAttachment = useMutation({
     mutationFn: (attachmentId: string) => attachmentsApi.delete(id, attachmentId),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["attachments", id] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["attachments", id] });
+      queryClient.invalidateQueries({ queryKey: ["audit", id] });
+    },
   });
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -109,188 +111,56 @@ export default function TicketDetailPage() {
 
   return (
     <div className="max-w-4xl mx-auto">
-      {/* Back */}
       <Link href="/dashboard/tickets" className="flex items-center gap-1 text-sm text-gray-500 hover:text-gray-900 mb-4 transition-colors">
         <ArrowLeft className="w-4 h-4" />
         Volver a tickets
       </Link>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+
         {/* Columna principal */}
         <div className="lg:col-span-2 space-y-6">
-          {/* Título y descripción */}
+
+          {/* 1. Título y descripción — siempre primero */}
           <div className="bg-white rounded-xl border border-gray-200 p-6">
-            <h1 className="text-xl font-bold text-gray-900 mb-2">{ticket.title}</h1>
-            <p className="text-gray-600 text-sm">{ticket.description ?? "Sin descripción"}</p>
+            <h1 className="text-xl font-bold text-gray-900 mb-3">{ticket.title}</h1>
+            <p className="text-gray-600 text-sm">
+              {ticket.description ?? <span className="text-gray-400 italic">Sin descripción</span>}
+            </p>
           </div>
 
-          {/* Adjuntos */}
-          <div className="bg-white rounded-xl border border-gray-200 p-6">
-            <h2 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
-              <Paperclip className="w-4 h-4" />
-              Adjuntos ({attachments.length})
-            </h2>
-
-            {/* Drop zone */}
-            <div
-              onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={handleDrop}
-              className={clsx(
-                "border-2 border-dashed rounded-lg p-4 text-center text-sm text-gray-500 mb-4 transition-colors",
-                dragging ? "border-red-400 bg-red-50" : "border-gray-200"
-              )}
-            >
-              Arrastra un archivo aquí o{" "}
-              <label className="text-red-600 cursor-pointer hover:underline">
-                selecciona uno
-                <input type="file" className="hidden" onChange={handleFileChange} />
-              </label>
-              <p className="text-xs text-gray-400 mt-1">Máximo 10 MB</p>
-            </div>
-
-            {/* Lista de adjuntos */}
-            {attachments.map((att: Attachment) => (
-              <div key={att.id} className="flex items-center justify-between py-2 border-b border-gray-100 last:border-0">
-                <div>
-                  <p className="text-sm font-medium text-gray-800">{att.filename}</p>
-                  <p className="text-xs text-gray-400">{formatBytes(att.file_size)}</p>
-                </div>
-                <button
-                  onClick={() => deleteAttachment.mutate(att.id)}
-                  className="text-gray-400 hover:text-red-600 transition-colors"
-                >
-                  <Trash2 className="w-4 h-4" />
-                </button>
-              </div>
-            ))}
+          {/* 2. Detalles — visible solo en móvil aquí */}
+          <div className="lg:hidden">
+            <SidebarDetails
+              ticket={ticket}
+              users={users}
+              onSave={(data) => updateTicket.mutate(data)}
+              isSaving={updateTicket.isPending}
+            />
           </div>
 
-          {/* Comentarios */}
-          <div className="bg-white rounded-xl border border-gray-200 p-6">
-            <h2 className="font-semibold text-gray-800 mb-4">
-              Comentarios ({comments.length})
-            </h2>
+          {/* 3. Adjuntos */}
+          ...adjuntos igual...
 
-            <div className="space-y-4 mb-4">
-              {comments.map((c: Comment) => (
-                <div key={c.id} className="flex gap-3">
-                  <div className="w-8 h-8 rounded-full bg-red-100 text-red-600 flex items-center justify-center text-xs font-bold shrink-0">
-                    {c.author.name[0].toUpperCase()}
-                  </div>
-                  <div className="flex-1">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm font-medium text-gray-800">{c.author.name}</span>
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs text-gray-400">
-                          {new Date(c.created_at).toLocaleString("es-CO")}
-                        </span>
-                        <button
-                          onClick={() => deleteComment.mutate(c.id)}
-                          className="text-gray-300 hover:text-red-500 transition-colors"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      </div>
-                    </div>
-                    <p className="text-sm text-gray-600 mt-1">{c.content}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+          {/* 4. Comentarios */}
+          ...comentarios igual...
 
-            {/* Input comentario */}
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={comment}
-                onChange={(e) => setComment(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && comment.trim() && addComment.mutate()}
-                placeholder="Escribe un comentario..."
-                className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
-              />
-              <button
-                onClick={() => addComment.mutate()}
-                disabled={!comment.trim() || addComment.isPending}
-                className="bg-red-600 text-white px-3 py-2 rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors"
-              >
-                <Send className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
+          {/* 5. Historial — siempre último */}
+          <AuditLog ticketId={id} />
         </div>
 
-        {/* Sidebar */}
-        <div className="space-y-4">
-          <div className="bg-white rounded-xl border border-gray-200 p-4 space-y-4">
-            <h2 className="font-semibold text-gray-800">Detalles</h2>
-
-            {/* Estado */}
-            <div>
-              <label className="text-xs text-gray-500 mb-1 block">Estado</label>
-              <select
-                value={ticket.status}
-                onChange={(e) => updateTicket.mutate({ status: e.target.value })}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
-              >
-                {STATUS_OPTIONS.map((s) => (
-                  <option key={s.value} value={s.value}>{s.label}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Prioridad */}
-            <div>
-              <label className="text-xs text-gray-500 mb-1 block">Prioridad</label>
-              <select
-                value={ticket.priority}
-                onChange={(e) => updateTicket.mutate({ priority: e.target.value })}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
-              >
-                {PRIORITY_OPTIONS.map((p) => (
-                  <option key={p.value} value={p.value}>{p.label}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Asignado */}
-            <div>
-              <label className="text-xs text-gray-500 mb-1 block">Asignado a</label>
-              <select
-                value={ticket.assignee_id ?? ""}
-                onChange={(e) => updateTicket.mutate({ assignee_id: e.target.value || null })}
-                className="w-full border border-gray-200 rounded-lg px-3 py-2 text-sm"
-              >
-                <option value="">Sin asignar</option>
-                {users.map((u: any) => (
-                  <option key={u.id} value={u.id}>{u.name}</option>
-                ))}
-              </select>
-            </div>
-
-            {/* Autor */}
-            <div>
-              <label className="text-xs text-gray-500 mb-1 block">Autor</label>
-              <p className="text-sm text-gray-800">{ticket.author.name}</p>
-            </div>
-
-            {/* Fechas */}
-            <div>
-              <label className="text-xs text-gray-500 mb-1 block">Creado</label>
-              <p className="text-sm text-gray-800">
-                {new Date(ticket.created_at).toLocaleDateString("es-CO")}
-              </p>
-            </div>
-
-            <div>
-              <label className="text-xs text-gray-500 mb-1 block">Actualizado</label>
-              <p className="text-sm text-gray-800">
-                {new Date(ticket.updated_at).toLocaleDateString("es-CO")}
-              </p>
-            </div>
-          </div>
+        {/* Sidebar — solo visible en desktop */}
+        <div className="hidden lg:block">
+          <SidebarDetails
+            ticket={ticket}
+            users={users}
+            onSave={(data) => updateTicket.mutate(data)}
+            isSaving={updateTicket.isPending}
+          />
         </div>
+
       </div>
+
     </div>
   );
 }

@@ -49,6 +49,17 @@ export const attachmentsApi = {
       headers: { "Content-Type": "multipart/form-data" },
     }).then((r) => r.data);
   },
+  download: (ticketId: string, attachmentId: string, filename: string) =>
+    api.get(`/api/tickets/${ticketId}/attachments/${attachmentId}/download`, {
+      responseType: "blob",
+    }).then((r) => {
+      const url = window.URL.createObjectURL(new Blob([r.data]));
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = filename;
+      a.click();
+      window.URL.revokeObjectURL(url);
+    }),
   delete: (ticketId: string, attachmentId: string) =>
     api.delete(`/api/tickets/${ticketId}/attachments/${attachmentId}`).then((r) => r.data),
 };
@@ -69,6 +80,16 @@ export const notificationsApi = {
 export const usersApi = {
   getMe: () => api.get("/api/users/me").then((r) => r.data),
   getAll: () => api.get("/api/users/").then((r) => r.data),
+};
+
+export const auditApi = {
+  getAll: (ticketId: string) =>
+    api.get(`/api/tickets/${ticketId}/audit/`).then((r) => r.data),
+};
+
+export const metaApi = {
+  getTicketOptions: () =>
+    api.get("/api/tickets/meta/options").then((r) => r.data),
 };
 
 export default api;

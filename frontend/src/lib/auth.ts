@@ -10,23 +10,25 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   ],
   callbacks: {
     async signIn({ user, account }) {
-      if (account?.provider === "google") {
+      if (account?.provider === "google" && account.access_token) {
         try {
-          // Intercambiar el código de Google por nuestro JWT del backend
+          // Usar URL interna de Docker para comunicación server-to-server
+          const backendUrl = process.env.BACKEND_INTERNAL_URL || process.env.NEXT_PUBLIC_API_URL;
           const response = await fetch(
-            `${process.env.NEXT_PUBLIC_API_URL}/api/auth/google/callback`,
+            `${backendUrl}/api/auth/google/callback`,
             {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
-                code: account.id_token,
-                redirect_uri: `${process.env.NEXTAUTH_URL}/api/auth/callback/google`,
+                access_token: account.access_token,
               }),
             }
           );
           if (response.ok) {
             const data = await response.json();
             (user as any).backendToken = data.access_token;
+          } else {
+            console.error("Backend auth failed:", await response.text());
           }
         } catch (error) {
           console.error("Error al conectar con el backend:", error);

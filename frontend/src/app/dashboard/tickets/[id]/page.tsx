@@ -119,17 +119,22 @@ export default function TicketDetailPage() {
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
 
         {/* Columna principal */}
-        <div className="lg:col-span-2 space-y-6">
+        <div className="lg:col-span-2 lg:col-start-1 lg:row-start-1 space-y-6">
 
-          {/* 1. Título y descripción — siempre primero */}
+          {/* Título y descripción */}
           <div className="bg-white rounded-xl border border-gray-200 p-6">
+            <div className="flex items-center gap-2 mb-1">
+              <span className="text-xs font-mono text-gray-400 bg-gray-100 px-2 py-0.5 rounded">
+                #{ticket.ticket_number}
+              </span>
+            </div>
             <h1 className="text-xl font-bold text-gray-900 mb-3">{ticket.title}</h1>
             <p className="text-gray-600 text-sm">
               {ticket.description ?? <span className="text-gray-400 italic">Sin descripción</span>}
             </p>
           </div>
 
-          {/* 2. Detalles — visible solo en móvil aquí */}
+          {/* Sidebar visible solo en móvil */}
           <div className="lg:hidden">
             <SidebarDetails
               ticket={ticket}
@@ -139,18 +144,112 @@ export default function TicketDetailPage() {
             />
           </div>
 
-          {/* 3. Adjuntos */}
-          ...adjuntos igual...
+          {/* Adjuntos */}
+          <div className="bg-white rounded-xl border border-gray-200 p-6">
+            <h2 className="font-semibold text-gray-800 mb-4 flex items-center gap-2">
+              <Paperclip className="w-4 h-4" />
+              Adjuntos ({attachments.length})
+            </h2>
+            <div
+              onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+              onDragLeave={() => setDragging(false)}
+              onDrop={handleDrop}
+              className={clsx(
+                "border-2 border-dashed rounded-lg p-4 text-center text-sm text-gray-500 mb-4 transition-colors",
+                dragging ? "border-red-400 bg-red-50" : "border-gray-200"
+              )}
+            >
+              Arrastra un archivo aquí o{" "}
+              <label className="text-red-600 cursor-pointer hover:underline">
+                selecciona uno
+                <input type="file" className="hidden" onChange={handleFileChange} />
+              </label>
+              <p className="text-xs text-gray-400 mt-1">Máximo 10 MB</p>
+            </div>
+            {uploadAttachment.isPending && (
+              <p className="text-xs text-gray-400 mb-2 animate-pulse">Subiendo archivo...</p>
+            )}
+            {attachments.map((att: Attachment) => (
+              <div key={att.id} className="flex items-center justify-between py-2 border-b border-gray-100 last:border-0">
+                <div className="flex items-center gap-3">
+                  <div className="w-8 h-8 bg-gray-100 rounded flex items-center justify-center text-xs font-bold text-gray-500">
+                    {att.filename.split(".").pop()?.toUpperCase() ?? "?"}
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-gray-800">{att.filename}</p>
+                    <p className="text-xs text-gray-400">{formatBytes(att.file_size)}</p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => attachmentsApi.download(id, att.id, att.filename)}
+                    className="text-xs text-blue-600 hover:text-blue-800 transition-colors px-2 py-1 border border-blue-200 rounded hover:bg-blue-50"
+                  >
+                    Descargar
+                  </button>
+                  <button
+                    onClick={() => deleteAttachment.mutate(att.id)}
+                    className="text-gray-400 hover:text-red-600 transition-colors"
+                  >
+                    <Trash2 className="w-4 h-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
 
-          {/* 4. Comentarios */}
-          ...comentarios igual...
+          {/* Comentarios */}
+          <div className="bg-white rounded-xl border border-gray-200 p-6">
+            <h2 className="font-semibold text-gray-800 mb-4">Comentarios ({comments.length})</h2>
+            <div className="space-y-4 mb-4">
+              {comments.map((c: Comment) => (
+                <div key={c.id} className="flex gap-3">
+                  <div className="w-8 h-8 rounded-full bg-red-100 text-red-600 flex items-center justify-center text-xs font-bold shrink-0">
+                    {c.author.name[0].toUpperCase()}
+                  </div>
+                  <div className="flex-1">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm font-medium text-gray-800">{c.author.name}</span>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-gray-400">{new Date(c.created_at).toLocaleString("es-CO")}</span>
+                        <button
+                          onClick={() => deleteComment.mutate(c.id)}
+                          className="text-gray-300 hover:text-red-500 transition-colors"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+                    </div>
+                    <p className="text-sm text-gray-600 mt-1">{c.content}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="flex gap-2">
+              <input
+                type="text"
+                value={comment}
+                onChange={(e) => setComment(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && comment.trim() && addComment.mutate()}
+                placeholder="Escribe un comentario..."
+                className="flex-1 border border-gray-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-red-500"
+              />
+              <button
+                onClick={() => addComment.mutate()}
+                disabled={!comment.trim() || addComment.isPending}
+                className="bg-red-600 text-white px-3 py-2 rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors"
+              >
+                <Send className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
 
-          {/* 5. Historial — siempre último */}
+          {/* Historial — siempre último */}
           <AuditLog ticketId={id} />
         </div>
 
-        {/* Sidebar — solo visible en desktop */}
-        <div className="hidden lg:block">
+        {/* Sidebar — solo desktop */}
+        <div className="hidden lg:block lg:col-start-3 lg:row-start-1">
           <SidebarDetails
             ticket={ticket}
             users={users}
@@ -160,7 +259,6 @@ export default function TicketDetailPage() {
         </div>
 
       </div>
-
     </div>
   );
 }

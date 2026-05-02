@@ -21,6 +21,7 @@ class TicketUpdate(BaseModel):
 
 class TicketResponse(TicketBase):
     id: UUID
+    ticket_number: int
     status: TicketStatus
     author_id: UUID
     assignee_id: UUID | None

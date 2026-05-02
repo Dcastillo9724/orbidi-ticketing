@@ -12,6 +12,7 @@ export interface User {
 
 export interface Ticket {
   id: string;
+  ticket_number: number;
   title: string;
   description?: string;
   status: TicketStatus;

@@ -2,7 +2,6 @@
 
 import { useState, useEffect } from "react";
 import { Ticket } from "@/types";
-import clsx from "clsx";
 import { useTicketOptions } from "@/hooks/useTicketOptions";
 import Swal from "sweetalert2";
 
@@ -11,9 +10,11 @@ interface Props {
   users: any[];
   onSave: (data: object) => void;
   isSaving: boolean;
+  onDelete?: () => void;
+  currentUserId?: string;
 }
 
-export function SidebarDetails({ ticket, users, onSave, isSaving }: Props) {
+export function SidebarDetails({ ticket, users, onSave, isSaving, onDelete, currentUserId }: Props) {
   const { statuses, priorities } = useTicketOptions();
   const [status, setStatus] = useState(ticket.status);
   const [priority, setPriority] = useState(ticket.priority);
@@ -141,6 +142,17 @@ export function SidebarDetails({ ticket, users, onSave, isSaving }: Props) {
           </p>
         </div>
       </div>
+
+      {currentUserId === ticket.author_id && onDelete && (
+        <div className="pt-2 border-t border-gray-100">
+          <button
+            onClick={onDelete}
+            className="w-full text-sm text-red-500 hover:text-red-700 hover:bg-red-50 py-2 rounded-lg transition-colors"
+          >
+            Eliminar ticket
+          </button>
+        </div>
+      )}
     </div>
   );
 }

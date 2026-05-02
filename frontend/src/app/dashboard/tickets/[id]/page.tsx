@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ticketsApi, commentsApi, attachmentsApi, usersApi } from "@/lib/api";
 import { useState } from "react";
@@ -10,10 +10,14 @@ import { clsx } from "clsx";
 import { Comment, Attachment } from "@/types";
 import { AuditLog } from "@/components/tickets/AuditLog";
 import { SidebarDetails } from "@/components/tickets/SidebarDetails";
+import { useSession } from "next-auth/react";
+import Swal from "sweetalert2";
 
 export default function TicketDetailPage() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const queryClient = useQueryClient();
+  const { data: session } = useSession();
   const [comment, setComment] = useState("");
   const [dragging, setDragging] = useState(false);
 
@@ -46,6 +50,11 @@ export default function TicketDetailPage() {
   const updateTicket = useMutation({
     mutationFn: (data: object) => ticketsApi.update(id, data),
     onSuccess: invalidateAll,
+  });
+
+  const deleteTicket = useMutation({
+    mutationFn: () => ticketsApi.delete(id),
+    onSuccess: () => router.push("/dashboard/tickets"),
   });
 
   const addComment = useMutation({
@@ -91,6 +100,21 @@ export default function TicketDetailPage() {
     setDragging(false);
     const file = e.dataTransfer.files?.[0];
     if (file) uploadAttachment.mutate(file);
+  };
+
+  const handleDelete = () => {
+    Swal.fire({
+      title: "¿Eliminar ticket?",
+      text: "Esta acción no se puede deshacer",
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#dc2626",
+      cancelButtonColor: "#6b7280",
+      confirmButtonText: "Sí, eliminar",
+      cancelButtonText: "Cancelar",
+    }).then((result) => {
+      if (result.isConfirmed) deleteTicket.mutate();
+    });
   };
 
   const formatBytes = (bytes: number) => {
@@ -141,6 +165,8 @@ export default function TicketDetailPage() {
               users={users}
               onSave={(data) => updateTicket.mutate(data)}
               isSaving={updateTicket.isPending}
+              currentUserId={session?.backendId}
+              onDelete={handleDelete}
             />
           </div>
 
@@ -211,13 +237,17 @@ export default function TicketDetailPage() {
                     <div className="flex items-center justify-between">
                       <span className="text-sm font-medium text-gray-800">{c.author.name}</span>
                       <div className="flex items-center gap-2">
-                        <span className="text-xs text-gray-400">{new Date(c.created_at).toLocaleString("es-CO")}</span>
-                        <button
-                          onClick={() => deleteComment.mutate(c.id)}
-                          className="text-gray-300 hover:text-red-500 transition-colors"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
+                        <span className="text-xs text-gray-400">
+                          {new Date(c.created_at).toLocaleString("es-CO")}
+                        </span>
+                        {c.author_id === session?.backendId && (
+                          <button
+                            onClick={() => deleteComment.mutate(c.id)}
+                            className="text-gray-300 hover:text-red-500 transition-colors"
+                          >
+                            <Trash2 className="w-3 h-3" />
+                          </button>
+                        )}
                       </div>
                     </div>
                     <p className="text-sm text-gray-600 mt-1">{c.content}</p>
@@ -255,6 +285,8 @@ export default function TicketDetailPage() {
             users={users}
             onSave={(data) => updateTicket.mutate(data)}
             isSaving={updateTicket.isPending}
+            currentUserId={session?.backendId}
+            onDelete={handleDelete}
           />
         </div>
 
